@@ -1,0 +1,14 @@
+{
+  "suite": "Night Watch — Master Test Index",
+  "format_version": 1,
+  "files": [
+    "01_rules_and_features.json",
+    "02_ledger_and_verdicts.json",
+    "03_protocol_concurrency_and_validation.json"
+  ],
+  "known_specification_gaps": [
+    "Conflicting outcomes across multiple matching stop=false rules are not explicitly resolved.",
+    "Gap-timeout race behavior requires a timing-aware runner.",
+    "No deterministic order is prescribed for truly simultaneous requests."
+  ]
+}

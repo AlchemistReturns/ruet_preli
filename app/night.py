@@ -2,6 +2,7 @@
 import asyncio
 import json
 import logging
+import os
 
 from .rules import Ruleset
 from .validation import MONEY_IN, MONEY_OUT, ApiError, check_accounts
@@ -13,9 +14,10 @@ def ack():
     return {"decision": "ACK", "reason_codes": ["NONE"], "matched_rules": [], "actions": []}
 
 
-def canonical(raw):
-    """Payload identity. Plain dict equality would call true and 1 the same."""
-    return json.dumps(raw, sort_keys=True)
+def canonical(event):
+    """Payload identity: the cleaned event without received_at (PS 7.2: unlisted fields are ignored,
+    received_at is network noise). json.dumps keeps true and 1 apart, unlike dict equality."""
+    return json.dumps({k: v for k, v in event.items() if k != "received_at"}, sort_keys=True)
 
 
 class Entry:
@@ -28,7 +30,9 @@ class Night:
     def __init__(self, start, compiler):
         config = start["config"]
         self.compiler = compiler
-        self.gap = config["gap_timeout_ms"] / 1000
+        # GAP_GRACE_MS: optional extra wait for network jitter. Safe while gap + grace < 1.5 s + 4 s (PS 6.2: a late
+        # copy comes >= 4 s after the slot was given up) and the wait still fits the 8 s request limit.
+        self.gap = (config["gap_timeout_ms"] + float(os.getenv("GAP_GRACE_MS", "0"))) / 1000
         self.capacity = config["hold_capacity_per_hour"]
         self.balance = {a["account_id"]: a["balance"] for a in config["accounts"]}
         self.frozen, self.fraud_payees = set(), set()
@@ -48,13 +52,14 @@ class Night:
         check_accounts(event, self.balance)
         entry = self.entries.get(event["seq"])
         if entry:
-            if entry.raw != canonical(raw):
+            if entry.raw != canonical(event):
                 raise ApiError(409, "PAYLOAD_MISMATCH")
         elif event["seq"] < self.next_seq:
             raise ApiError(409, "STALE_SEQ")
         else:
+            self.check_ts(event)
             loop = asyncio.get_running_loop()
-            entry = Entry(canonical(raw), event, loop.time(), loop.create_future())
+            entry = Entry(canonical(event), event, loop.time(), loop.create_future())
             self.entries[event["seq"]] = entry
             rules = event.get("rules") or event.get("config", {}).get("rules")
             if rules:
@@ -63,6 +68,16 @@ class Night:
                 entry.compile.add_done_callback(lambda _: self.drain())
             self.drain()
         return await asyncio.shield(entry.done)
+
+    def check_ts(self, event):
+        """PS 7.2: ts increases with seq. Rejects only a ts that goes backwards against the nearest accepted
+        neighbours; an equal ts is allowed (one second is the timestamp resolution, and a false 400 stalls the night)."""
+        seq, ts = event["seq"], event["ts"]  # same fixed format and offset: string order is time order
+        lower = max((s for s in self.entries if s < seq), default=None)
+        higher = min((s for s in self.entries if s > seq), default=None)
+        if (lower is not None and self.entries[lower].event["ts"] > ts) or (
+                higher is not None and self.entries[higher].event["ts"] < ts):
+            raise ApiError(400, "INVALID_FIELD", "ts")
 
     def drain(self):
         """Process everything whose turn has come, then arm the timer for the next gap."""

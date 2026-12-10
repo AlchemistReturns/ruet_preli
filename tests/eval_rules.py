@@ -1,19 +1,25 @@
 """Measure rule translation with the real model. Needs OPENAI_API_KEY (environment or .env).
 
-Run: python tests/eval_rules.py [repeats]
+Run: python tests/eval_rules.py [repeats] [width]
+  width 5  = one ruleset at a time (default); width 15 = three rulesets at once (concurrent nights).
+Every repeat uses a fresh Compiler, so the cache is cold. Also runs every rule text of the scenario runner
+(Night 0, fixed draft suite, extra.json) against the hand-written answers in tests/scenarios/compiled.py.
 """
 import asyncio
 import pathlib
 import sys
 import time
 
-from dotenv import load_dotenv
-
 ROOT = pathlib.Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
-load_dotenv(ROOT / ".env")
+try:
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / ".env")
+except ImportError:
+    pass
 
 from app.compiler import Compiler, meaning  # noqa: E402
+from tests.scenarios.compiled import TABLE  # noqa: E402
 from tests.test_engine import lf, night0_rules, rule  # noqa: E402
 
 OUT4 = "outgoing payments (transfers, MFS cash-outs, card payments or bill payments)"
@@ -91,9 +97,14 @@ CASES = list(night0_rules()) + [
 ]
 
 
-async def main(repeats):
+_seen = {t for t, _ in CASES}
+CASES += [(t, r) for t, r in TABLE.items() if r is not None and t not in _seen]
+
+
+async def main(repeats, width=5):
     right = total = 0
     slowest = 0.0
+    times = []
     for _ in range(repeats):
         compiler = Compiler()
 
@@ -105,17 +116,22 @@ async def main(repeats):
                 got = f"FAILED {e}"
             return text, meaning(want), got, time.monotonic() - t
 
-        for i in range(0, len(CASES), 5):  # about the size of one ruleset
-            for text, want, got, took in await asyncio.gather(*(one(*c) for c in CASES[i:i + 5])):
+        for i in range(0, len(CASES), width):
+            for text, want, got, took in await asyncio.gather(*(one(*c) for c in CASES[i:i + width])):
                 total += 1
                 slowest = max(slowest, took)
+                times.append(took)
                 if got == want:
                     right += 1
                 else:
                     print(f"\nWRONG ({took:.1f}s): {text}\n  want {want}\n  got  {got}")
-    print(f"\n{right}/{total} right, slowest {slowest:.1f}s")
+    times.sort()
+    q = lambda f: times[min(len(times) - 1, int(f * len(times)))]  # noqa: E731
+    print(f"\n{right}/{total} right ({100 * right / max(total, 1):.0f}%), width {width}, "
+          f"p50 {q(.5):.1f}s p95 {q(.95):.1f}s max {slowest:.1f}s")
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    asyncio.run(main(int(sys.argv[1]) if len(sys.argv) > 1 else 1))
+    a = sys.argv[1:]
+    asyncio.run(main(int(a[0]) if a else 1, int(a[1]) if len(a) > 1 else 5))

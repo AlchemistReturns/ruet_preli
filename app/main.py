@@ -40,6 +40,10 @@ def create_app(compiler=None):
         except ApiError as e:
             log.info("rejected: %s", e)
             return reply(e.status, {"error": e.code})
+        except Exception:
+            # A crash before the event is stored changes no state; a JSON 400 beats a plain-text 500.
+            log.exception("UNEXPECTED ERROR in /decide")
+            return reply(400, {"error": "INVALID_FIELD"})
 
     app = Starlette(routes=[
         Route("/health", health, methods=["GET"]),

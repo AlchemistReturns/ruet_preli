@@ -194,6 +194,8 @@ def _clean_ruleset(rules, path):
 def validate(body):
     """Everything that can be checked without knowing the session."""
     head = _clean(body, {"session_id": _text, "seq": _pos, "type": _text, "ts": _ts, "received_at": _ts})
+    if head["received_at"] < head["ts"]:  # PS 7.2: never earlier than ts; same format, so string order
+        raise invalid("received_at")
     kind = head["type"]
     if kind not in SCHEMAS:
         raise ApiError(400, "UNKNOWN_TYPE", kind)
