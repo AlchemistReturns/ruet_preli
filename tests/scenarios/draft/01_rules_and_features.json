@@ -1,0 +1,1754 @@
+{
+  "suite": "Night Watch — Rules and Features",
+  "format_version": 1,
+  "source_basis": [
+    "Problem Statement §7–§10",
+    "Rule Language §1 and §2"
+  ],
+  "notes": [
+    "Each scenario is an independent session unless its events share an event list.",
+    "Assertions list fields to check; facts listed are required rule-read facts.",
+    "Conflicting outcomes across multiple continuing rules are not asserted because the specification does not define aggregation."
+  ],
+  "scenarios": [
+    {
+      "id": "R01",
+      "category": "rules",
+      "title": "Priority order and stop",
+      "objective": "Lower priority number is evaluated first; a matching stop=true rule prevents later evaluation.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R-20",
+                  "priority": 20,
+                  "enabled": true,
+                  "text": "If the amount is 100 Taka or more, approve it with no fraud reason and keep checking the rest."
+                },
+                {
+                  "id": "R-10",
+                  "priority": 10,
+                  "enabled": true,
+                  "text": "If the amount is 100 Taka or more, decline it as card testing and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "decision": "DECLINE",
+            "reason_codes": [
+              "CARD_TESTING"
+            ],
+            "matched_rules": [
+              "R-10"
+            ],
+            "actions": [],
+            "balance_after": 100000
+          }
+        }
+      ]
+    },
+    {
+      "id": "R02",
+      "category": "rules",
+      "title": "Tie-break by rule ID",
+      "objective": "Equal priorities are evaluated by ascending code-point rule ID.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "Z-RULE",
+                  "priority": 10,
+                  "enabled": true,
+                  "text": "If the amount is 1 Taka or more, decline it as card testing and don’t check any further rules."
+                },
+                {
+                  "id": "A-RULE",
+                  "priority": 10,
+                  "enabled": true,
+                  "text": "If the amount is 1 Taka or more, hold it for the analysts as mule activity and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "matched_rules": [
+              "A-RULE"
+            ],
+            "decision": "HOLD",
+            "reason_codes": [
+              "MULE_ACTIVITY"
+            ],
+            "balance_after": 99000
+          }
+        }
+      ]
+    },
+    {
+      "id": "R03",
+      "category": "rules",
+      "title": "Disabled rule ignored",
+      "objective": "A disabled matching rule is skipped entirely.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "OFF",
+                  "priority": 1,
+                  "enabled": false,
+                  "text": "If the amount is 1 Taka or more, decline it as card testing and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "decision": "APPROVE",
+            "matched_rules": [],
+            "reason_codes": [
+              "NONE"
+            ],
+            "balance_after": 99000
+          }
+        }
+      ]
+    },
+    {
+      "id": "R04",
+      "category": "rules",
+      "title": "Default when no rule matches",
+      "objective": "No matching rules means the ruleset default is used.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "HOLD",
+                "reason": "MULE_ACTIVITY"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the amount is 999999 Taka or more, decline it as card testing and keep checking the rest."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "decision": "HOLD",
+            "reason_codes": [
+              "MULE_ACTIVITY"
+            ],
+            "matched_rules": [],
+            "balance_after": 99000
+          }
+        }
+      ]
+    },
+    {
+      "id": "R05",
+      "category": "rules",
+      "title": "Inclusive lower boundary",
+      "objective": "gte includes equality at the threshold.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the amount is 1000 Taka or more, decline it as card testing and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "decision": "DECLINE",
+            "matched_rules": [
+              "R1"
+            ],
+            "balance_after": 100000
+          }
+        }
+      ]
+    },
+    {
+      "id": "R06",
+      "category": "rules",
+      "title": "Strict greater-than boundary",
+      "objective": "gt does not include equality.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the amount is more than 1000 Taka, decline it as card testing and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "decision": "APPROVE",
+            "matched_rules": [],
+            "balance_after": 99000
+          }
+        }
+      ]
+    },
+    {
+      "id": "R07",
+      "category": "rules",
+      "title": "Strict boolean-versus-number comparison",
+      "objective": "A boolean fact compared with numeric 1 is false; booleans are not numbers.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If whether the payee is new equals the number 1, decline it as card testing and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "decision": "APPROVE",
+            "matched_rules": [],
+            "facts": {
+              "counterparty.is_new": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "R08",
+      "category": "rules",
+      "title": "Missing fact and neq",
+      "objective": "Missing facts make neq false; not does not magically make missing comparisons true unless it wraps the false leaf.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the merchant category is not equal to \"GROCERY\", decline it as card testing and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "decision": "APPROVE",
+            "matched_rules": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "R09",
+      "category": "rules",
+      "title": "Explicit missing memo",
+      "objective": "An absent memo is missing; is_missing should match.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the customer memo is missing or null, hold it for the analysts as social engineering scam and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          },
+          "memo": null
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "decision": "HOLD",
+            "reason_codes": [
+              "SOCIAL_ENGINEERING_SCAM"
+            ],
+            "matched_rules": [
+              "R1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "R10",
+      "category": "rules",
+      "title": "Nested all/any",
+      "objective": "Nested grouping must preserve precedence and exact boolean logic.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If both the amount is 1000 Taka or more and either the transfer rail is \"RTGS\" or the transfer rail is \"NPSB\", decline it as card testing and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "decision": "DECLINE",
+            "matched_rules": [
+              "R1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "R11",
+      "category": "features",
+      "title": "Current event inclusion in feature",
+      "objective": "out_sum_30m_inc includes the current qualifying money-out event.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the sum of outgoing payment amounts from this account in the 30 minutes before this event, including this event, is 1000 Taka or more, decline it as card testing and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "decision": "DECLINE",
+            "matched_rules": [
+              "R1"
+            ],
+            "facts": {
+              "f.out_sum_30m_inc": 1000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "R12",
+      "category": "features",
+      "title": "Current event exclusion in feature",
+      "objective": "out_count_10m excludes the current transfer.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the number of outgoing payments (transfers, MFS cash-outs, card payments or bill payments) from the same account in the 10 minutes before this one is 1 or more, decline it as card testing and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 2,
+          "fields": {
+            "decision": "APPROVE",
+            "matched_rules": [],
+            "facts": {
+              "f.out_count_10m": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "R13",
+      "category": "features",
+      "title": "Inclusive feature window boundary",
+      "objective": "A prior qualifying event exactly W minutes earlier is inside the inclusive window.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the number of outgoing payments (transfers, MFS cash-outs, card payments or bill payments) from the same account in the 10 minutes before this one is 1 or more, decline it as card testing and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "BILL_PAY",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 100,
+          "biller_category": "ELECTRICITY"
+        },
+        {
+          "session_id": "S-1",
+          "seq": 3,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:11:00+06:00",
+          "received_at": "2026-12-10T22:11:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 3,
+          "fields": {
+            "decision": "DECLINE",
+            "matched_rules": [
+              "R1"
+            ],
+            "facts": {
+              "f.out_count_10m": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "R14",
+      "category": "features",
+      "title": "Feature history survives RULES_UPDATE",
+      "objective": "Feature history includes events processed under an earlier ruleset.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": []
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "LOGIN",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "success": false
+        },
+        {
+          "session_id": "S-1",
+          "seq": 3,
+          "type": "LOGIN",
+          "ts": "2026-12-10T22:02:00+06:00",
+          "received_at": "2026-12-10T22:02:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "success": false
+        },
+        {
+          "session_id": "S-1",
+          "seq": 4,
+          "type": "RULES_UPDATE",
+          "ts": "2026-12-10T22:03:00+06:00",
+          "received_at": "2026-12-10T22:03:00+06:00",
+          "rules": {
+            "version": "T2",
+            "default": {
+              "decision": "APPROVE",
+              "reason": "NONE"
+            },
+            "rules": [
+              {
+                "id": "R1",
+                "priority": 1,
+                "enabled": true,
+                "text": "If the customer has failed to log in 2 or more times in the 45 minutes before this event, decline it as account takeover and don’t check any further rules."
+              }
+            ]
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 5,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:04:00+06:00",
+          "received_at": "2026-12-10T22:04:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 5,
+          "fields": {
+            "decision": "DECLINE",
+            "matched_rules": [
+              "R1"
+            ],
+            "facts": {
+              "f.failed_logins_45m": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "R15",
+      "category": "features",
+      "title": "Different customer history isolation",
+      "objective": "A failed login for another customer must not affect this customer's failed-login feature.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": [
+                  {
+                    "account_id": "A-1",
+                    "customer_id": "C-1",
+                    "balance": 100000
+                  },
+                  {
+                    "account_id": "A-2",
+                    "customer_id": "C-2",
+                    "balance": 100000
+                  }
+                ],
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the customer has failed to log in 1 or more times in the 45 minutes before this event, decline it as account takeover and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "LOGIN",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "success": false
+        },
+        {
+          "session_id": "S-1",
+          "seq": 3,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:02:00+06:00",
+          "received_at": "2026-12-10T22:02:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 3,
+          "fields": {
+            "decision": "APPROVE",
+            "matched_rules": [],
+            "facts": {
+              "f.failed_logins_45m": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "R16",
+      "category": "features",
+      "title": "Last memo missing after latest event",
+      "objective": "Latest earlier transfer with absent/null memo yields a missing last_memo rather than falling back to an older memo.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the last memo on an earlier transfer from this account is missing or null, hold it for the analysts as social engineering scam and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 100,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          },
+          "memo": "old memo"
+        },
+        {
+          "session_id": "S-1",
+          "seq": 3,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:02:00+06:00",
+          "received_at": "2026-12-10T22:02:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 100,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          },
+          "memo": null
+        },
+        {
+          "session_id": "S-1",
+          "seq": 4,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:03:00+06:00",
+          "received_at": "2026-12-10T22:03:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 100,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 4,
+          "fields": {
+            "decision": "HOLD",
+            "matched_rules": [
+              "R1"
+            ],
+            "facts": {
+              "f.last_memo": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "R17",
+      "category": "features",
+      "title": "Beneficiary age in full minutes",
+      "objective": "Elapsed minutes since beneficiary add is floored to whole minutes.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If 5 minutes or less have passed since this customer last added this payee as a beneficiary, decline it as account takeover and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "BENEFICIARY_ADD",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "beneficiary": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee"
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 3,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:06:59+06:00",
+          "received_at": "2026-12-10T22:06:59+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 3,
+          "fields": {
+            "decision": "DECLINE",
+            "matched_rules": [
+              "R1"
+            ],
+            "facts": {
+              "counterparty.mins_since_beneficiary_add": 5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "R18",
+      "category": "features",
+      "title": "Confirmed fraudulent payee persists",
+      "objective": "FRAUD verdict on a transfer marks that payee as confirmed fraud for later transfers.",
+      "specification_status": "SPECIFIED",
+      "events": [
+        {
+          "session_id": "S-1",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 100000
+              }
+            ],
+            "rules": {
+              "version": "T1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "R1",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the payee has been confirmed by the bank analysts as a fraudster, decline it as mule activity and don’t check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 2,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:01:00+06:00",
+          "received_at": "2026-12-10T22:01:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-9",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        },
+        {
+          "session_id": "S-1",
+          "seq": 3,
+          "type": "ANALYST_VERDICT",
+          "ts": "2026-12-10T22:02:00+06:00",
+          "received_at": "2026-12-10T22:02:00+06:00",
+          "ref_seq": 2,
+          "verdict": "FRAUD"
+        },
+        {
+          "session_id": "S-1",
+          "seq": 4,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:03:00+06:00",
+          "received_at": "2026-12-10T22:03:00+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 1200,
+            "last_active_days": 2,
+            "avg_monthly_out": 30000,
+            "home_geo": "Dhaka"
+          },
+          "account_id": "A-1",
+          "amount": 1000,
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-9",
+            "bank": "Other Bank",
+            "name": "Payee",
+            "first_seen": null
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "seq": 4,
+          "fields": {
+            "decision": "DECLINE",
+            "matched_rules": [
+              "R1"
+            ],
+            "facts": {
+              "counterparty.confirmed_fraud": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

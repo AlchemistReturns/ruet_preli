@@ -54,8 +54,8 @@ EVENT_FIELDS = {
     "source": "who paid the salary",
     "source_country": "where the remittance came from",
     "success": "boolean, whether THIS login worked",
-    "old_device_id": "device before the change",
-    "new_device_id": "device after the change",
+    "old_device_id": "device before the change, on THIS device change event",
+    "new_device_id": "device after the change, on THIS device change event (not an earlier one)",
     "method": "how the password was reset in THIS password reset",
     "beneficiary.account_id": "account saved as payee",
     "beneficiary.bank": "saved payee's bank",
@@ -146,7 +146,8 @@ and never invert an operator instead.
 Values
 - Copy numbers and quoted strings exactly, with case, spacing and Bangla.
 - If the type is named, keep that type: the number 1 is 1, the string "7000" is "7000", even where the fact holds \
-another type.
+another type. Such a rule may never match; that is intended. Still choose the fact by its meaning: a type mismatch \
+never makes the fact undefined.
 - Segments, rails, age bands, entry modes, verdicts and event types use the exact enum strings.
 
 Grouping: keep the grouping the words give. both/all/together: all. either/any one of: any. Keep the order spoken.
@@ -242,13 +243,85 @@ def spoken_outcome(text):
     return out
 
 
+INT_FIELDS = {"amount", "customer.account_age_days", "customer.last_active_days",
+              "customer.avg_monthly_out", "ref_seq"}
+BOOL_FACTS = {"event.success", "txn.geo_is_home", "counterparty.is_new", "counterparty.confirmed_fraud"}
+
+
+def fact_type(name):
+    """JSON type a fact holds (RL 2), or None when undefined."""
+    if name in BOOL_FACTS:
+        return bool
+    if name.startswith("event."):
+        return int if name[6:] in INT_FIELDS else str
+    if name in BUILTINS:
+        return int
+    feature = FEATURES.get(name)
+    if feature:
+        return str if feature.agg == "last" else int
+    return None
+
+
+def _jtype(v):
+    return bool if isinstance(v, bool) else int if is_int(v) else str if isinstance(v, str) else None
+
+
+def type_doubts(text, lf):
+    """RL 1.4 value shapes, and RL 1.7: a value of another type than the fact is always named."""
+    op, value, fact = lf["op"], lf.get("value"), lf["fact"]
+    if op in ("gt", "gte", "lt", "lte"):
+        if not is_int(value):
+            return [f"{op} on {fact} needs a whole number, got {value!r}"]
+        kind = fact_type(fact)
+        return [] if kind in (int, None) else [f"{op} compares numbers but {fact} holds a {kind.__name__}"]
+    if op in ("in", "not_in", "contains_any") and not isinstance(value, list):
+        return [f"{op} on {fact} needs a list"]
+    if op == "contains_any":
+        return [] if all(isinstance(v, str) for v in value) else [f"contains_any on {fact} needs strings"]
+    if op not in ("eq", "neq", "in", "not_in"):
+        return []
+    want = fact_type(fact)
+    if want is None:
+        return []
+    # "the number of ..." (a count) and "which is never true" (empty lists) do not name a type.
+    plain = re.sub(r"which is (always|never) true", " ", text.lower())
+    named = {int: bool(re.search(r"the number -?\d", plain)), str: bool(re.search(r'the string ["“]', plain)),
+             bool: bool(re.search(r"\b(true|false)\b", plain)), None: bool(re.search(r"\bnull\b", plain))}
+    found = []
+    for v in value if isinstance(value, list) else [value]:
+        got = _jtype(v)
+        if got is not want and not named[got]:
+            found.append(f"{fact} holds a {want.__name__} but the value {v!r} is not one, and the text names no type")
+    return found
+
+
+INC_YES = re.compile(r"(?<!not )(?<!without )\b(including|counting) (this|the current|the one)"
+                     r"|\b(this|the current) (one|event|transfer|payment) (too|included|also counts)"
+                     r"|\bwith (this|the current) (one|event|transfer|payment) included")
+INC_NO = re.compile(r"\b(not|without) (including|counting) (this|the current|the one)|\bexcluding (this|the current)")
+
+
+def inclusion_doubts(text, rule):
+    """RL 2 twins differ only in whether the current event counts; the text says which (RL 1.7)."""
+    plain = QUOTED.sub(" ", text).lower()
+    inc = [FEATURES[lf["fact"]].inc for lf in leaves(rule["when"]) if lf.get("fact") in FEATURES]
+    if not inc:
+        return []
+    if INC_YES.search(plain) and not any(inc):
+        return ["the text counts the current event, but no chosen feature includes it"]
+    if INC_NO.search(plain) and all(inc):
+        return ["the text excludes the current event, but the chosen feature includes it"]
+    return []
+
+
 def doubts(text, rule):
     """Signs that the translation lost, invented or altered something."""
-    found = []
+    found = inclusion_doubts(text, rule)
     said = {int(n) for n in NUMBER.findall(QUOTED.sub(" ", text))}
     quoted = [a or b for a, b in QUOTED.findall(text)]
     numbers, strings, explained = set(), set(), set()
     for lf in leaves(rule["when"]):
+        found += type_doubts(text, lf)
         value = lf.get("value")
         for v in value if isinstance(value, list) else [value]:
             if is_int(v):
@@ -311,7 +384,8 @@ class Compiler:
     def __init__(self):
         self.model = os.getenv("OPENAI_MODEL") or "gpt-6-luna"
         self.effort = os.getenv("OPENAI_REASONING_EFFORT", "medium")
-        self.budget = float(os.getenv("COMPILE_BUDGET_S", "6.5"))
+        # Live: 8.40 s answers at budget 7 (network + load add ~1.4 s), so 6 keeps the 8 s limit with margin.
+        self.budget = float(os.getenv("COMPILE_BUDGET_S", "6"))
         self.hedge = float(os.getenv("COMPILE_HEDGE_S", "2.5"))
         self.url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
         self.client = None
@@ -320,8 +394,17 @@ class Compiler:
     async def compile(self, ruleset):
         """Compiled enabled rules. Disabled rules are skipped completely. Raises on failure."""
         live = [r for r in ruleset["rules"] if r["enabled"]]
-        compiled = await asyncio.gather(*(self.rule(r["text"]) for r in live))
-        return [{"id": r["id"], "priority": r["priority"], **c} for r, c in zip(live, compiled)]
+        compiled = await asyncio.gather(*(self.rule(r["text"]) for r in live), return_exceptions=True)
+        out = []
+        for r, c in zip(live, compiled):
+            if isinstance(c, BaseException):
+                # One untranslatable rule must not 422 the whole ruleset (RL 1.8: a 422 fails the ACK and keeps
+                # the old rules). It becomes a rule that never matches and reads nothing.
+                log.error("RULE %s NOT COMPILED, it will never match: %r", r["id"], c)
+                c = {"when": {"any": []}, "then": {"decision": "APPROVE", "reason": "NONE", "freeze": False},
+                     "stop": False}
+            out.append({"id": r["id"], "priority": r["priority"], **c})
+        return out
 
     async def rule(self, text):
         if text in self.done:
