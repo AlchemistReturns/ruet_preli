@@ -1,0 +1,410 @@
+"""Turns the English of a rule into a compiled rule with an OpenAI model, then checks it.
+
+The model proposes. Code verifies: the outcome words are fixed by the rule language, so they
+are read directly from the text, and every number and quoted string must be accounted for.
+"""
+import asyncio
+import json
+import logging
+import os
+import re
+import time
+from collections import Counter
+
+import httpx
+
+from .facts import BUILTINS, FEATURES
+from .validation import SCHEMAS, is_int
+
+log = logging.getLogger("nightwatch.compiler")
+
+UNDEFINED = "undefined"
+OPS = ["eq", "neq", "gt", "gte", "lt", "lte", "in", "not_in", "contains_any", "is_missing"]
+REASONS = {
+    "ACCOUNT_TAKEOVER": "account takeover", "MULE_ACTIVITY": "mule activity",
+    "SOCIAL_ENGINEERING_SCAM": "social engineering scam", "CARD_TESTING": "card testing",
+    "DORMANT_REACTIVATION": "dormant reactivation", "NONE": "no fraud reason",
+}
+
+EVENT_FIELDS = {
+    "type": "event type, one of: " + ", ".join(SCHEMAS),
+    "amount": "amount of this event in Taka",
+    "account_id": "customer's own account",
+    "customer.id": "customer identifier",
+    "customer.segment": "STUDENT, SALARIED, BUSINESS, ELDERLY, EXPAT_FAMILY or GENERAL",
+    "customer.age_band": "string: 18-25, 26-35, 36-45, 46-59 or 60+",
+    "customer.account_age_days": "days since the customer's account was opened",
+    "customer.last_active_days": "days since the customer was last active before tonight",
+    "customer.avg_monthly_out": "customer's average monthly outgoing amount in Taka",
+    "customer.home_geo": "customer's usual city or district",
+    "geo": "where this event was made",
+    "device_id": "device used",
+    "rail": "transfer rail: NPSB, BEFTN, RTGS or INTERNAL",
+    "memo": "free text memo written on THIS transfer or cash-out",
+    "counterparty.account_id": "payee's account",
+    "counterparty.bank": "payee's bank",
+    "counterparty.name": "payee's name",
+    "counterparty.first_seen": "date (YYYY-MM-DD) this customer first paid this payee, null if never",
+    "agent_id": "MFS agent who paid the cash out",
+    "card_id": "card used",
+    "merchant.id": "merchant",
+    "merchant.category": "what the merchant sells, e.g. GROCERY",
+    "merchant.country": "merchant's country, e.g. BD",
+    "entry_mode": "how the card was used: ONLINE or POS",
+    "biller_category": "kind of bill, e.g. ELECTRICITY",
+    "source": "who paid the salary",
+    "source_country": "where the remittance came from",
+    "success": "boolean, whether THIS login worked",
+    "old_device_id": "device before the change",
+    "new_device_id": "device after the change",
+    "method": "how the password was reset in THIS password reset",
+    "beneficiary.account_id": "account saved as payee",
+    "beneficiary.bank": "saved payee's bank",
+    "beneficiary.name": "saved payee's name",
+    "ref_seq": "seq of the event the verdict is about",
+    "verdict": "FRAUD or LEGIT",
+}
+BUILTIN_TEXT = {
+    "account.balance": "what the customer can still spend from the account just before this event",
+    "txn.hour": "hour 0-23 on a Dhaka clock when the event happened",
+    "txn.geo_is_home": "boolean: event made in exactly the customer's usual city or district",
+    "txn.amount_pct_of_monthly_avg": "amount as a whole percentage of the customer's average monthly outgoing",
+    "counterparty.is_new": "boolean: transfer to a payee this customer has never paid before",
+    "counterparty.first_seen_days": "how many days ago the customer first paid this payee",
+    "counterparty.confirmed_fraud": "boolean: analysts have confirmed this payee as a fraudster",
+    "counterparty.mins_since_beneficiary_add":
+        "minutes since this customer last added this payee as a beneficiary",
+}
+TYPE_TEXT = {
+    "TRANSFER": "transfers", "MFS_CASHOUT": "MFS cash-outs", "CARD_TXN": "card payments",
+    "BILL_PAY": "bill payments", "LOGIN": "logins", "PASSWORD_RESET": "password resets",
+    "DEVICE_CHANGE": "device changes", "SIM_SWAP": "SIM swaps",
+}
+KEY_TEXT = {
+    "account_id": "account", "customer.id": "customer", "card_id": "card", "device_id": "device",
+    "counterparty.account_id": "payee account",
+}
+FIELD_TEXT = {
+    "amount": "amount", "agent_id": "MFS agents", "account_id": "sending accounts",
+    "customer.id": "customers", "device_id": "devices", "memo": "memo", "method": "reset method",
+    "new_device_id": "new device",
+}
+
+
+def describe(f):
+    what = " or ".join(TYPE_TEXT[t] for t in f.types)
+    scope = f"{what} of the same {KEY_TEXT[f.key]}"
+    if f.where_text:
+        scope += f" {f.where_text}"
+    if f.agg == "since":
+        return f"whole minutes since the latest earlier of: {scope}"
+    if f.agg == "last":
+        return f"{FIELD_TEXT[f.field]} of the latest earlier of: {scope}"
+    lead = {
+        "count": "number of", "sum": "total amount of", "max": "largest amount among",
+        "distinct": f"number of different {FIELD_TEXT.get(f.field, f.field)} among",
+    }[f.agg]
+    tail = "CURRENT EVENT ALSO COUNTS" if f.inc else "current event does not count"
+    return f"{lead} earlier {scope}, in the {f.window} minutes before; {tail}"
+
+
+CATALOG = {
+    **{f"event.{k}": v for k, v in EVENT_FIELDS.items()},
+    **BUILTIN_TEXT,
+    **{name: describe(f) for name, f in sorted(FEATURES.items())},
+}
+assert set(BUILTIN_TEXT) == set(BUILTINS)
+
+PROMPT = """You translate one bank fraud rule from English into an exact JSON rule. Translate literally; \
+never add, drop, fix or simplify a condition, even if it looks like a mistake.
+
+Output: condition, decision, reason, freeze, stop. A condition is one of
+{"fact","op","value","phrase"} | {"all":[...]} | {"any":[...]} | {"not":condition}
+`phrase` is the words of the rule that name the fact, copied from the text.
+
+FACTS (name: meaning)
+""" + "\n".join(f"{k}: {v}" for k, v in CATALOG.items()) + """
+
+Choosing the fact
+- Match every detail: what is counted, whose it is (account, customer, card, device, payee), the window in \
+minutes, and whether the current event / this one is included in the count.
+- If no fact matches every detail (a different window, a risk score, another kind of count), use "undefined". \
+Never substitute the nearest fact.
+- Some facts differ only in whether the current event counts, or in their name. If the text says this event is \
+included, pick the one where the current event also counts; otherwise pick the one where it does not.
+- "a transfer to a payee never paid before" is the single leaf counterparty.is_new eq true. Do not add a leaf on \
+event.type for it. Add an event.type leaf only when the text states the kind of event as its own condition.
+
+Operators
+- X or more / at least X: gte. X or less / no more than X: lte. more than X: gt. less than X: lt.
+- is / equals: eq. is not equal to / is something other than: neq. is one of: in. is none of: not_in, also for \
+one element. contains any of these, ignoring case: contains_any. is missing or null: is_missing with value null.
+- "it is not the case that ...": a not node around the whole group it covers. Never fold it into neq or not_in, \
+and never invert an operator instead.
+- A boolean said to be false is eq false, not a not node.
+- Empty list of values: []. "all of an empty list of conditions": {"all":[]}; "any" likewise {"any":[]}.
+
+Values
+- Copy numbers and quoted strings exactly, with case, spacing and Bangla.
+- If the type is named, keep that type: the number 1 is 1, the string "7000" is "7000", even where the fact holds \
+another type.
+- Segments, rails, age bands, entry modes, verdicts and event types use the exact enum strings.
+
+Grouping: keep the grouping the words give. both/all/together: all. either/any one of: any. Keep the order spoken.
+
+Outcome: reason is the fraud family named, or NONE for "no fraud reason". freeze is true only if the text says to \
+freeze the account. "don't check any further rules": stop true. "keep checking the rest": stop false."""
+
+_SCALAR = [{"type": "string"}, {"type": "integer"}, {"type": "boolean"}, {"type": "null"}]
+
+
+def _obj(props):
+    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+
+
+_COND = {"$ref": "#/$defs/condition"}
+SCHEMA = {
+    **_obj({
+        "condition": _COND,
+        "decision": {"type": "string", "enum": ["APPROVE", "HOLD", "DECLINE"]},
+        "reason": {"type": "string", "enum": list(REASONS)},
+        "freeze": {"type": "boolean"},
+        "stop": {"type": "boolean"},
+    }),
+    "$defs": {"condition": {"anyOf": [
+        _obj({
+            "phrase": {"type": "string"},
+            "fact": {"type": "string", "enum": [*CATALOG, UNDEFINED]},
+            "op": {"type": "string", "enum": OPS},
+            "value": {"anyOf": [*_SCALAR, {"type": "array", "items": {"anyOf": _SCALAR}}]},
+        }),
+        _obj({"all": {"type": "array", "items": _COND}}),
+        _obj({"any": {"type": "array", "items": _COND}}),
+        _obj({"not": _COND}),
+    ]}},
+}
+
+
+class CompileError(Exception):
+    pass
+
+
+# --- checks -------------------------------------------------------------------
+
+QUOTED = re.compile(r'"([^"]*)"|“([^”]*)”')
+NUMBER = re.compile(r"(?<![\w.])-?\d+")
+
+
+def leaves(cond):
+    if "all" in cond or "any" in cond:
+        for child in cond.get("all", cond.get("any")):
+            yield from leaves(child)
+    elif "not" in cond:
+        yield from leaves(cond["not"])
+    else:
+        yield cond
+
+
+def check_shape(cond):
+    if not isinstance(cond, dict):
+        raise CompileError("condition is not an object")
+    for group in ("all", "any"):
+        if group in cond:
+            if not isinstance(cond[group], list):
+                raise CompileError(f"{group} is not a list")
+            for child in cond[group]:
+                check_shape(child)
+            return
+    if "not" in cond:
+        check_shape(cond["not"])
+        return
+    if cond.get("op") not in OPS:
+        raise CompileError(f"bad operator {cond.get('op')!r}")
+    if cond.get("fact") not in CATALOG and cond.get("fact") != UNDEFINED:
+        raise CompileError(f"unknown fact {cond.get('fact')!r}")
+    if cond["op"] in ("in", "not_in", "contains_any") and not isinstance(cond.get("value"), list):
+        raise CompileError(f"{cond['op']} needs a list value")
+
+
+def spoken_outcome(text):
+    """The outcome parts that the published wording fixes without doubt."""
+    plain = QUOTED.sub(" ", text).lower().replace("’", "'")
+    out = {}
+    decisions = {d for d in ("approve", "hold", "decline") if re.search(rf"\b{d}\b", plain)}
+    if len(decisions) == 1:
+        out["decision"] = decisions.pop().upper()
+    reasons = {code for code, words in REASONS.items() if words in plain}
+    if len(reasons) == 1:
+        out["reason"] = reasons.pop()
+    further, rest = "further rule" in plain, bool(re.search(r"check\w* the rest", plain))
+    if further != rest:
+        out["stop"] = further
+    out["freeze"] = bool(re.search(r"\bfreez", plain))
+    return out
+
+
+def doubts(text, rule):
+    """Signs that the translation lost, invented or altered something."""
+    found = []
+    said = {int(n) for n in NUMBER.findall(QUOTED.sub(" ", text))}
+    quoted = [a or b for a, b in QUOTED.findall(text)]
+    numbers, strings, explained = set(), set(), set()
+    for lf in leaves(rule["when"]):
+        value = lf.get("value")
+        for v in value if isinstance(value, list) else [value]:
+            if is_int(v):
+                numbers.add(v)
+            elif isinstance(v, str):
+                strings.add(v)
+                explained |= {int(n) for n in re.findall(r"\d+", v)}
+        if lf["fact"] == UNDEFINED:
+            explained |= {int(n) for n in NUMBER.findall(lf.get("phrase", ""))}
+        feature = FEATURES.get(lf["fact"])
+        if feature:
+            explained |= {int(n) for n in re.findall(r"\d+", feature.where_text)}
+            if feature.window:
+                explained.add(feature.window)
+                if feature.window not in said:
+                    found.append(f"{lf['fact']} has a {feature.window} minute window that the text never says")
+    for n in sorted(said - numbers - explained):
+        found.append(f"the number {n} in the text is not used")
+    for n in sorted(numbers - said):
+        found.append(f"the value {n} is not in the text")
+    for s in quoted:
+        if s not in strings:
+            found.append(f'the quoted string "{s}" is not used exactly')
+    return found
+
+
+def finish(text, out):
+    if not isinstance(out, dict) or "condition" not in out:
+        raise CompileError("no condition in output")
+    check_shape(out["condition"])
+    outcome = {k: out.get(k) for k in ("decision", "reason", "freeze", "stop")} | spoken_outcome(text)
+    if outcome["decision"] not in ("APPROVE", "HOLD", "DECLINE") or outcome["reason"] not in REASONS:
+        raise CompileError("bad outcome")
+    return {
+        "when": out["condition"],
+        "then": {"decision": outcome["decision"], "reason": outcome["reason"],
+                 "freeze": bool(outcome["freeze"]) and outcome["decision"] == "DECLINE"},
+        "stop": bool(outcome["stop"]),
+    }
+
+
+def meaning(rule):
+    """Rule without the phrases, to compare two translations."""
+    def strip(c):
+        if "all" in c or "any" in c:
+            group = "all" if "all" in c else "any"
+            children = [strip(x) for x in c[group]]
+            return children[0] if len(children) == 1 else {group: children}  # all of one is that one
+        if "not" in c:
+            return {"not": strip(c["not"])}
+        return {"fact": c["fact"], "op": c["op"], "value": None if c["op"] == "is_missing" else c.get("value")}
+    return json.dumps([strip(rule["when"]), rule["then"], rule["stop"]], sort_keys=True, ensure_ascii=False)
+
+
+# --- model calls ----------------------------------------------------------------
+
+class Compiler:
+    """Compiles rulesets. Finished rules are cached by text; one translation in flight per text."""
+
+    def __init__(self):
+        self.model = os.getenv("OPENAI_MODEL", "gpt-6.2-sol")
+        self.backup = os.getenv("OPENAI_BACKUP_MODEL", "gpt-6.1-terra")
+        self.effort = os.getenv("OPENAI_REASONING_EFFORT", "low")
+        self.budget = float(os.getenv("COMPILE_BUDGET_S", "7"))
+        self.hedge = float(os.getenv("COMPILE_HEDGE_S", "2"))
+        self.url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
+        self.client = None
+        self.done, self.running = {}, {}
+
+    async def compile(self, ruleset):
+        """Compiled enabled rules. Disabled rules are skipped completely. Raises on failure."""
+        live = [r for r in ruleset["rules"] if r["enabled"]]
+        compiled = await asyncio.gather(*(self.rule(r["text"]) for r in live))
+        return [{"id": r["id"], "priority": r["priority"], **c} for r, c in zip(live, compiled)]
+
+    async def rule(self, text):
+        if text in self.done:
+            return self.done[text]
+        task = self.running.get(text)
+        if task is None:
+            task = self.running[text] = asyncio.create_task(self._translate(text))
+            task.add_done_callback(lambda _: self.running.pop(text, None))
+        return await asyncio.shield(task)
+
+    async def _translate(self, text):
+        """First clean answer wins. With doubts, ask again and take what two attempts agree on."""
+        start = time.monotonic()
+        # (model, strict schema). Strict decoding sometimes stalls at the provider, and then every
+        # strict request stalls together, so the first retry takes the plain JSON path.
+        plans = [(self.model, True), (self.model, False), (self.backup or self.model, True)]
+        answers, notes, pending, errors = [], [], set(), []
+        try:
+            while True:
+                left = self.budget - (time.monotonic() - start)
+                if left <= 0:
+                    break
+                if not pending:
+                    if not plans:
+                        break
+                    pending.add(asyncio.create_task(self._ask(*plans.pop(0), text, notes, left)))
+                done, pending = await asyncio.wait(
+                    pending, timeout=min(left, self.hedge) if plans else left,
+                    return_when=asyncio.FIRST_COMPLETED)
+                if not done and plans:  # slow: race a second request against it
+                    pending.add(asyncio.create_task(self._ask(*plans.pop(0), text, notes, left)))
+                for task in done:
+                    if task.exception():
+                        errors.append(repr(task.exception()))
+                        continue
+                    rule = task.result()
+                    notes = doubts(text, rule)
+                    answers.append(rule)
+                    votes = Counter(meaning(a) for a in answers)
+                    if not notes or votes[meaning(rule)] > 1:
+                        return self._accept(text, rule, notes, start)
+            if answers:
+                # Fewest doubts first; the earliest answer wins a tie.
+                best = min(answers, key=lambda a: len(doubts(text, a)))
+                return self._accept(text, best, doubts(text, best), start)
+            raise CompileError(f"no usable answer in {time.monotonic() - start:.1f}s: {errors}")
+        finally:
+            for task in pending:
+                task.add_done_callback(lambda t: t.cancelled() or t.exception())  # nobody awaits it
+                task.cancel()
+
+    def _accept(self, text, rule, notes, start):
+        log.info("compiled in %.1fs%s: %s => %s", time.monotonic() - start,
+                 f" WITH DOUBTS {notes}" if notes else "", text, meaning(rule))
+        self.done[text] = rule
+        return rule
+
+    async def _ask(self, model, strict, text, notes, timeout):
+        if self.client is None:
+            self.client = httpx.AsyncClient(limits=httpx.Limits(max_keepalive_connections=20))
+        user = f"RULE TEXT:\n{text}"
+        if notes:
+            user += ("\n\nA previous translation may be wrong: " + "; ".join(notes)
+                     + ". Check these points against the text, then translate it again.")
+        payload = {
+            "model": model,
+            "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": user}],
+            "response_format": {
+                "type": "json_schema", "json_schema": {"name": "rule", "strict": True, "schema": SCHEMA},
+            } if strict else {"type": "json_object"},
+        }
+        if self.effort:
+            payload["reasoning_effort"] = self.effort
+        else:
+            payload["temperature"] = 0
+        r = await self.client.post(
+            self.url, json=payload, timeout=timeout,
+            headers={"Authorization": f"Bearer {os.getenv('OPENAI_API_KEY', '')}"})
+        if r.status_code != 200:
+            raise CompileError(f"{model} HTTP {r.status_code}: {r.text[:300]}")
+        content = r.json()["choices"][0]["message"].get("content")
+        if not content:
+            raise CompileError(f"{model} gave no content")
+        return finish(text, json.loads(content))
