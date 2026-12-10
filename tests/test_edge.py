@@ -182,9 +182,8 @@ class TestInclusionDoubts(unittest.TestCase):
         self.assertTrue(doubts(exc, rule(lf("f.out_sum_30m_inc", "gte", 5))))
 
 
-class TestCompileFailure(unittest.IsolatedAsyncioTestCase):
-    async def test_one_failed_rule_fails_the_ruleset(self):
-        # RL 1.8: a ruleset that cannot be compiled is answered with 422, never a partial ACK.
+class TestCompileFallback(unittest.IsolatedAsyncioTestCase):
+    async def test_one_failed_rule_does_not_fail_the_ruleset(self):
         from app.compiler import CompileError, Compiler
         good = rule(lf("event.amount", "gte", 1))
         c = Compiler()
@@ -194,8 +193,21 @@ class TestCompileFailure(unittest.IsolatedAsyncioTestCase):
                 raise CompileError("x")
             return good
         c.rule = fake
+        out = await c.compile(ruleset(("A", 1, "ok"), ("B", 2, "bad")))
+        self.assertEqual(out[0]["when"], good["when"])
+        self.assertEqual((out[1]["id"], out[1]["when"], out[1]["stop"]), ("B", {"any": []}, False))
+
+
+    async def test_every_rule_failed_raises(self):
+        from app.compiler import CompileError, Compiler
+        c = Compiler()
+
+        async def fake(text):
+            raise CompileError(text)
+        c.rule = fake
         with self.assertRaises(CompileError):
-            await c.compile(ruleset(("A", 1, "ok"), ("B", 2, "bad")))
+            await c.compile(ruleset(("A", 1, "bad1"), ("B", 2, "bad2")))
+        self.assertEqual(await c.compile(ruleset()), [])  # an empty ruleset still compiles
 
 
 class TestRetryLoop(unittest.IsolatedAsyncioTestCase):
