@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 470" width="1120" height="470" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How one rule text becomes a checked rule">
+<defs><marker id="m1d2bd8" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path d="M0 0L8 4L0 8z" fill="#1d2bd8"/></marker><marker id="mb5400f" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path d="M0 0L8 4L0 8z" fill="#b5400f"/></marker><marker id="maeb3c2" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path d="M0 0L8 4L0 8z" fill="#aeb3c2"/></marker><marker id="m55575f" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path d="M0 0L8 4L0 8z" fill="#55575f"/></marker></defs>
+<rect width="1120" height="470" rx="8" fill="#ffffff"/>
+<rect x="24" y="60" width="170" height="80" rx="5" fill="#ffffff" stroke="#14110f" stroke-width="1.5"/>
+<text x="109.0" y="96.0" font-size="16" fill="#14110f" text-anchor="middle" font-weight="600">Rule text</text>
+<text x="109.0" y="117.0" font-size="13" fill="#14110f" text-anchor="middle" font-weight="400">one per enabled rule</text>
+<rect x="280" y="60" width="170" height="80" rx="5" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<text x="365.0" y="96.0" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="600">Seen before?</text>
+<text x="365.0" y="117.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="400">cache, exact text</text>
+<rect x="536" y="60" width="210" height="80" rx="5" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<text x="641.0" y="96.0" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="600">Luna, medium effort</text>
+<text x="641.0" y="117.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="400">asked at 0 s</text>
+<rect x="536" y="196" width="210" height="80" rx="5" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<text x="641.0" y="232.0" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="600">Luna, low effort</text>
+<text x="641.0" y="253.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="400">joins after 2.5 s of silence</text>
+<rect x="850" y="60" width="246" height="80" rx="5" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<text x="973.0" y="96.0" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="600">Checks in code</text>
+<text x="973.0" y="117.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="400">shape, words, numbers, types</text>
+<rect x="850" y="330" width="246" height="80" rx="5" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<text x="973.0" y="366.0" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="600">Exact rule</text>
+<text x="973.0" y="387.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="400">stored in the cache</text>
+<rect x="536" y="330" width="210" height="80" rx="5" fill="#ffffff" stroke="#b5400f" stroke-width="1.5"/>
+<text x="641.0" y="366.0" font-size="16" fill="#b5400f" text-anchor="middle" font-weight="600">422</text>
+<text x="641.0" y="387.0" font-size="13" fill="#b5400f" text-anchor="middle" font-weight="400">COMPILATION_FAILED</text>
+<polyline points="194,100 277,100" fill="none" stroke="#1d2bd8" stroke-width="2.5" marker-end="url(#m1d2bd8)"/>
+<polyline points="450,100 533,100" fill="none" stroke="#1d2bd8" stroke-width="2.5" marker-end="url(#m1d2bd8)"/>
+<text x="490" y="88" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">no</text>
+<polyline points="746,100 847,100" fill="none" stroke="#1d2bd8" stroke-width="2.5" marker-end="url(#m1d2bd8)"/>
+<text x="796" y="88" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">answer</text>
+<polyline points="746,236 900,236 900,143" fill="none" stroke="#1d2bd8" stroke-width="2.5" marker-end="url(#m1d2bd8)"/>
+<text x="820" y="224" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">answer</text>
+<polyline points="1000,140 1000,327" fill="none" stroke="#1d2bd8" stroke-width="2.5" marker-end="url(#m1d2bd8)"/>
+<text x="1010" y="240" font-size="13.5" fill="#14110f" text-anchor="start" font-weight="400">clean</text>
+<polyline points="950,60 950,26 640,26 640,57" fill="none" stroke="#b5400f" stroke-width="2.5" marker-end="url(#mb5400f)"/>
+<text x="795" y="18" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">in doubt: ask again, naming the problem</text>
+<polyline points="365,140 365,438 960,438 960,413" fill="none" stroke="#1d2bd8" stroke-width="2.5" marker-end="url(#m1d2bd8)"/>
+<text x="380" y="428" font-size="13.5" fill="#14110f" text-anchor="start" font-weight="400">yes: reuse the stored rule, no model call</text>
+<polyline points="641,276 641,327" fill="none" stroke="#b5400f" stroke-width="2.5" marker-end="url(#mb5400f)"/>
+<text x="651" y="307" font-size="13.5" fill="#14110f" text-anchor="start" font-weight="400">no answer by 6 s</text>
+</svg>

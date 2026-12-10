@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 400" width="1120" height="400" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Thirty simultaneous payments are decided one at a time in seq order">
+<defs><marker id="m1d2bd8" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path d="M0 0L8 4L0 8z" fill="#1d2bd8"/></marker><marker id="mb5400f" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path d="M0 0L8 4L0 8z" fill="#b5400f"/></marker><marker id="maeb3c2" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path d="M0 0L8 4L0 8z" fill="#aeb3c2"/></marker><marker id="m55575f" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path d="M0 0L8 4L0 8z" fill="#55575f"/></marker></defs>
+<rect width="1120" height="400" rx="8" fill="#ffffff"/>
+<text x="150" y="40" font-size="16" fill="#14110f" text-anchor="middle" font-weight="600">30 payments of 100 Taka</text>
+<text x="150" y="62" font-size="13.5" fill="#55575f" text-anchor="middle" font-weight="400">same account, same moment</text>
+<circle cx="48" cy="102" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="48" y="107" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">17</text>
+<circle cx="99" cy="102" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="99" y="107" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">4</text>
+<circle cx="150" cy="102" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="150" y="107" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">29</text>
+<circle cx="201" cy="102" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="201" y="107" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">11</text>
+<circle cx="252" cy="102" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="252" y="107" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">2</text>
+<circle cx="48" cy="148" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="48" y="153" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">23</text>
+<circle cx="99" cy="148" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="99" y="153" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">8</text>
+<circle cx="150" cy="148" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="150" y="153" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">31</text>
+<circle cx="201" cy="148" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="201" y="153" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">14</text>
+<circle cx="252" cy="148" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="252" y="153" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">20</text>
+<circle cx="48" cy="194" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="48" y="199" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">5</text>
+<circle cx="99" cy="194" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="99" y="199" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">26</text>
+<circle cx="150" cy="194" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="150" y="199" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">12</text>
+<circle cx="201" cy="194" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="201" y="199" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">3</text>
+<circle cx="252" cy="194" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="252" y="199" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">18</text>
+<circle cx="48" cy="240" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="48" y="245" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">30</text>
+<circle cx="99" cy="240" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="99" y="245" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">9</text>
+<circle cx="150" cy="240" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="150" y="245" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">21</text>
+<circle cx="201" cy="240" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="201" y="245" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">6</text>
+<circle cx="252" cy="240" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="252" y="245" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">27</text>
+<circle cx="48" cy="286" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="48" y="291" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">15</text>
+<circle cx="99" cy="286" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="99" y="291" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">24</text>
+<circle cx="150" cy="286" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="150" y="291" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">10</text>
+<circle cx="201" cy="286" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="201" y="291" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">19</text>
+<circle cx="252" cy="286" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="252" y="291" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">7</text>
+<circle cx="48" cy="332" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="48" y="337" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">28</text>
+<circle cx="99" cy="332" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="99" y="337" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">13</text>
+<circle cx="150" cy="332" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="150" y="337" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">22</text>
+<circle cx="201" cy="332" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="201" y="337" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">16</text>
+<circle cx="252" cy="332" r="18" fill="#eef0f6" stroke="#1d2bd8" stroke-width="1.5"/>
+<text x="252" y="337" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">25</text>
+<polyline points="284,216 367,216" fill="none" stroke="#1d2bd8" stroke-width="2.5" marker-end="url(#m1d2bd8)"/>
+<text x="323" y="204" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">any order</text>
+<rect x="372" y="166" width="200" height="100" rx="5" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<text x="472.0" y="212.0" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="600">Night queue</text>
+<text x="472.0" y="233.0" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="400">one thread, seq order</text>
+<polyline points="572,216 655,216" fill="none" stroke="#1d2bd8" stroke-width="2.5" marker-end="url(#m1d2bd8)"/>
+<text x="611" y="204" font-size="13.5" fill="#14110f" text-anchor="middle" font-weight="400">one by one</text>
+<text x="880" y="40" font-size="16" fill="#14110f" text-anchor="middle" font-weight="600">Opening balance: 1,000 Taka</text>
+<text x="880" y="62" font-size="13.5" fill="#55575f" text-anchor="middle" font-weight="400">balance after each decision</text>
+<rect x="672" y="119.0" width="11" height="171.0" rx="1" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<rect x="686" y="138.0" width="11" height="152.0" rx="1" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<rect x="700" y="157.0" width="11" height="133.0" rx="1" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<rect x="714" y="176.0" width="11" height="114.0" rx="1" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<rect x="728" y="195.0" width="11" height="95.0" rx="1" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<rect x="742" y="214.0" width="11" height="76.0" rx="1" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<rect x="756" y="233.0" width="11" height="57.0" rx="1" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<rect x="770" y="252.0" width="11" height="38.0" rx="1" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<rect x="784" y="271.0" width="11" height="19.0" rx="1" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<rect x="798" y="287" width="11" height="3" rx="1" fill="#1d2bd8" stroke="none" stroke-width="1.5"/>
+<rect x="812" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="826" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="840" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="854" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="868" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="882" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="896" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="910" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="924" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="938" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="952" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="966" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="980" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="994" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="1008" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="1022" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="1036" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="1050" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="1064" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<rect x="1078" y="284" width="11" height="6" rx="1" fill="#b5400f" stroke="none" stroke-width="1.5"/>
+<line x1="666" y1="291" x2="1096" y2="291" stroke="#14110f" stroke-width="1.5"/>
+<text x="741" y="318" font-size="14" fill="#1d2bd8" text-anchor="middle" font-weight="600">seq 2 to 11</text>
+<text x="741" y="339" font-size="14" fill="#1d2bd8" text-anchor="middle" font-weight="400">APPROVE</text>
+<text x="951" y="318" font-size="14" fill="#b5400f" text-anchor="middle" font-weight="600">seq 12 to 31</text>
+<text x="951" y="339" font-size="14" fill="#b5400f" text-anchor="middle" font-weight="400">DECLINE, INSUFFICIENT_FUNDS</text>
+</svg>
