@@ -4,7 +4,7 @@ A real-time fraud rule engine for the fictional Byte City Bank, built for the RU
 
 The service receives the events of many simulated banking nights over HTTP. For each event it restores the order of the night, keeps every balance right, applies the fraud rules that are live at that moment, and returns the one correct answer. The rules arrive as spoken English and can be replaced mid-night.
 
-**The main design choice:** an AI model does one job only, which is translating each English rule into an exact condition. Code checks that translation. Every decision after that is made by ordinary code, so the same night always gives the same answers.
+**The main design choice:** an AI model (OpenAI's `gpt-6-luna`) does one job only, which is translating each English rule into an exact condition. Code checks that translation. Every decision after that is made by ordinary code, so the same night always gives the same answers.
 
 ## Contents
 
@@ -19,9 +19,8 @@ The service receives the events of many simulated banking nights over HTTP. For 
 - [Validation](#validation)
 - [When something fails](#when-something-fails)
 - [Run it](#run-it)
-- [Tests](#tests)
 - [Deployment](#deployment)
-- [Known limits](#known-limits)
+- [AI tools used](#ai-tools-used)
 
 ## How each challenge is handled
 
@@ -240,35 +239,6 @@ curl http://localhost:8000/health
 | `GAP_GRACE_MS` | `0` | Extra wait for a missing event, on top of `gap_timeout_ms` |
 | `PORT` | `8000` | Port inside the container |
 
-## Tests
-
-These need no API key. They use prepared rule translations.
-
-```bash
-python -m unittest discover tests          # unit and edge cases
-python -m tests.run_scenarios --local      # Night 0 and 53 scenarios
-```
-
-These call the real model:
-
-```bash
-python tests/eval_rules.py 3                        # translation accuracy
-python tests/replay.py http://localhost:8000        # Night 0 and a 30-payment rush
-python tests/load.py http://localhost:8000 8        # eight nights at once
-python -m tests.run_scenarios --live http://localhost:8000
-```
-
-Results on 10 December 2026:
-
-| Test | Result |
-|---|---|
-| Unit and edge cases | 40 of 40 pass |
-| Offline scenarios, Night 0 included | 54 of 54 pass |
-| Translation accuracy, real model | 66 of 66 (22 rules, three runs) |
-| Eight nights starting at once, real model | 1 of 192 rulesets timed out |
-
-The two real-model results were measured locally, shortly before the compile budget was cut from 6.5 s to 6 s. Edge cases and judgement calls are listed in [EDGE_CASES.md](EDGE_CASES.md).
-
 ## Deployment
 
 The service runs on Railway from the [Dockerfile](Dockerfile). Three settings matter:
@@ -277,9 +247,7 @@ The service runs on Railway from the [Dockerfile](Dockerfile). Three settings ma
 - **No sleeping.** A service that is put to sleep loses its nights.
 - **No deploys while nights are running.** A deploy restarts the process.
 
-## Known limits
+## AI tools used
 
-- **Restarts lose the nights in progress,** because state is only in memory.
-- **Very long rules may time out.** Translation time grows with the number of conditions. A rule with 18 conditions may not fit in 6 s.
-- **New rules depend on OpenAI.** There is no second provider.
-- **Memory is never released.** Finished nights stay in memory until the process restarts. That is fine for a two-day evaluation, but not for long-term use.
+- **OpenAI (`gpt-6-luna`), inside the service:** translates the desk's English rules into exact conditions. It makes no decisions about payments and never sees customer data.
+- **Claude Code, during development:** used as an AI coding assistant.

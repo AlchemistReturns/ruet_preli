@@ -6,7 +6,7 @@ Normalized scenario: {"id", "title", "source", "steps": [step, ...]}
   step = {"kind": "seq" | "ooo" | "conc", "deliveries": [{"event", "status"?, "body"?}]}
        | {"kind": "sleep", "ms": n}
   "body" is partial: only the keys given are compared.
-Known defects fixed here (see REPORT.md): R15, P06, L05/L06/L10/L11, P09/P10 (live-unsafe 422s dropped).
+Known defects fixed here: R15, P06, L05/L06/L10/L11, P09/P10 (live-unsafe 422s dropped).
 """
 import copy
 import json
