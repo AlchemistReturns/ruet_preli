@@ -9,7 +9,6 @@ import logging
 import os
 import re
 import time
-from collections import Counter
 
 import httpx
 
@@ -310,11 +309,10 @@ class Compiler:
     """Compiles rulesets. Finished rules are cached by text; one translation in flight per text."""
 
     def __init__(self):
-        self.model = os.getenv("OPENAI_MODEL", "gpt-6.2-sol")
-        self.backup = os.getenv("OPENAI_BACKUP_MODEL", "gpt-6.1-terra")
-        self.effort = os.getenv("OPENAI_REASONING_EFFORT", "low")
-        self.budget = float(os.getenv("COMPILE_BUDGET_S", "7"))
-        self.hedge = float(os.getenv("COMPILE_HEDGE_S", "2"))
+        self.model = os.getenv("OPENAI_MODEL") or "gpt-6-luna"
+        self.effort = os.getenv("OPENAI_REASONING_EFFORT", "medium")
+        self.budget = float(os.getenv("COMPILE_BUDGET_S", "6.5"))
+        self.hedge = float(os.getenv("COMPILE_HEDGE_S", "2.5"))
         self.url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
         self.client = None
         self.done, self.running = {}, {}
@@ -335,41 +333,44 @@ class Compiler:
         return await asyncio.shield(task)
 
     async def _translate(self, text):
-        """First clean answer wins. With doubts, ask again and take what two attempts agree on."""
+        """First clean answer wins. Ask again only if the model is slow or its answer is doubtful.
+
+        Two equal answers are accepted even with doubts. When the budget runs out, the answer
+        with the fewest doubts wins.
+        """
         start = time.monotonic()
-        # (model, strict schema). Strict decoding sometimes stalls at the provider, and then every
-        # strict request stalls together, so the first retry takes the plain JSON path.
-        plans = [(self.model, True), (self.model, False), (self.backup or self.model, True)]
-        answers, notes, pending, errors = [], [], set(), []
+        asks_left, answers, notes, pending, errors = 3, [], [], set(), []
         try:
             while True:
                 left = self.budget - (time.monotonic() - start)
                 if left <= 0:
                     break
                 if not pending:
-                    if not plans:
+                    if not asks_left:
                         break
-                    pending.add(asyncio.create_task(self._ask(*plans.pop(0), text, notes, left)))
+                    asks_left -= 1
+                    pending.add(asyncio.create_task(self._ask(text, notes, left)))
                 done, pending = await asyncio.wait(
-                    pending, timeout=min(left, self.hedge) if plans else left,
+                    pending, timeout=min(left, self.hedge) if asks_left else left,
                     return_when=asyncio.FIRST_COMPLETED)
-                if not done and plans:  # slow: race a second request against it
-                    pending.add(asyncio.create_task(self._ask(*plans.pop(0), text, notes, left)))
+                if not done and asks_left:  # slow: race a quicker, low effort request against it
+                    asks_left -= 1
+                    left = self.budget - (time.monotonic() - start)
+                    pending.add(asyncio.create_task(self._ask(text, notes, left, quick=True)))
                 for task in done:
                     if task.exception():
                         errors.append(repr(task.exception()))
                         continue
                     rule = task.result()
                     notes = doubts(text, rule)
+                    repeated = any(meaning(rule) == meaning(a) for a in answers)
                     answers.append(rule)
-                    votes = Counter(meaning(a) for a in answers)
-                    if not notes or votes[meaning(rule)] > 1:
+                    if not notes or repeated:
                         return self._accept(text, rule, notes, start)
-            if answers:
-                # Fewest doubts first; the earliest answer wins a tie.
-                best = min(answers, key=lambda a: len(doubts(text, a)))
-                return self._accept(text, best, doubts(text, best), start)
-            raise CompileError(f"no usable answer in {time.monotonic() - start:.1f}s: {errors}")
+            if not answers:
+                raise CompileError(f"no answer in {time.monotonic() - start:.1f}s, errors {errors}, text {text!r}")
+            best = min(answers, key=lambda a: len(doubts(text, a)))
+            return self._accept(text, best, doubts(text, best), start)
         finally:
             for task in pending:
                 task.add_done_callback(lambda t: t.cancelled() or t.exception())  # nobody awaits it
@@ -381,30 +382,31 @@ class Compiler:
         self.done[text] = rule
         return rule
 
-    async def _ask(self, model, strict, text, notes, timeout):
+    async def _ask(self, text, notes, timeout, quick=False):
         if self.client is None:
             self.client = httpx.AsyncClient(limits=httpx.Limits(max_keepalive_connections=20))
-        user = f"RULE TEXT:\n{text}"
+        user = "RULE TEXT: " + text
         if notes:
-            user += ("\n\nA previous translation may be wrong: " + "; ".join(notes)
+            user += (" (END OF RULE TEXT) A previous translation may be wrong: " + "; ".join(notes)
                      + ". Check these points against the text, then translate it again.")
         payload = {
-            "model": model,
+            "model": self.model,
             "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": user}],
-            "response_format": {
-                "type": "json_schema", "json_schema": {"name": "rule", "strict": True, "schema": SCHEMA},
-            } if strict else {"type": "json_object"},
+            # Plain JSON mode is no substitute: under a burst it took up to 60 s.
+            "response_format": {"type": "json_schema",
+                                "json_schema": {"name": "rule", "strict": True, "schema": SCHEMA}},
         }
         if self.effort:
-            payload["reasoning_effort"] = self.effort
+            payload["reasoning_effort"] = "low" if quick else self.effort
         else:
             payload["temperature"] = 0
         r = await self.client.post(
             self.url, json=payload, timeout=timeout,
             headers={"Authorization": f"Bearer {os.getenv('OPENAI_API_KEY', '')}"})
         if r.status_code != 200:
-            raise CompileError(f"{model} HTTP {r.status_code}: {r.text[:300]}")
+            raise CompileError(f"{self.model} HTTP {r.status_code}: {r.text[:300]}")
         content = r.json()["choices"][0]["message"].get("content")
         if not content:
-            raise CompileError(f"{model} gave no content")
+            raise CompileError(f"{self.model} gave no content")
+        log.info("%s answered in %.1fs", self.model, r.elapsed.total_seconds())
         return finish(text, json.loads(content))
