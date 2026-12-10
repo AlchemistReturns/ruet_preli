@@ -13,7 +13,7 @@ import uuid
 import httpx
 
 ROOT = pathlib.Path(__file__).parent.parent
-NIGHT0 = json.loads((ROOT / "problem_set/Night_Watch_Night_0.json").read_text("utf-8"))
+NIGHT0 = json.loads((ROOT / "tests/night_0.json").read_text("utf-8"))
 
 
 async def main(base):

@@ -18,7 +18,7 @@ from app.compiler import doubts, finish, spoken_outcome  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.rules import Ruleset, holds, leaf  # noqa: E402
 
-NIGHT0 = json.loads((ROOT / "problem_set/Night_Watch_Night_0.json").read_text("utf-8"))
+NIGHT0 = json.loads((ROOT / "tests/night_0.json").read_text("utf-8"))
 
 
 def lf(fact, op, value=None):
