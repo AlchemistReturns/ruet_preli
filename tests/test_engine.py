@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 from app.compiler import doubts, finish, spoken_outcome  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.rules import Ruleset, holds, leaf  # noqa: E402
+from app.rules import Ruleset, combine, holds, leaf  # noqa: E402
 
 NIGHT0 = json.loads((ROOT / "tests/night_0.json").read_text("utf-8"))
 
@@ -139,6 +139,8 @@ class TestDelivery(Base):
         self.assertEqual(await self.send(transfer(3, 10)), (409, {"error": "STALE_SEQ"}))
         self.assertEqual(await self.send(transfer(4, 11)), (409, {"error": "PAYLOAD_MISMATCH"}))
         self.assertEqual(await self.ok(transfer(4, 10)), a)
+        later = {**transfer(4, 10), "received_at": "2026-12-10T23:59:00+06:00"}
+        self.assertEqual(await self.ok(later), a)
         self.assertEqual((await self.ok(transfer(5, 10)))["balance_after"], 970)
 
     async def test_several_gaps_expire_together(self):
@@ -206,7 +208,7 @@ class TestLedger(Base):
         await self.ok(start(ruleset(("B", 5, "f"), ("A", 5, "h"))))
         a = await self.ok(transfer(2, 7))
         self.assertEqual((a["decision"], a["matched_rules"], a["reason_codes"], a["actions"]), (
-            "DECLINE", ["A", "B"], ["CARD_TESTING", "MULE_ACTIVITY"],
+            "DECLINE", ["A", "B"], ["MULE_ACTIVITY"],  # the HOLD rule lost, so its reason is left out
             [{"type": "FREEZE", "account_id": "A-1"}]))
         s = ev(3, "SALARY_CREDIT", customer=CUST, account_id="A-1", amount=5, source="x")
         self.assertEqual((await self.ok(s))["balance_after"], 1005)
@@ -289,6 +291,16 @@ class TestRules(unittest.TestCase):
             {"id": "2", "priority": 2, **rule(lf("txn.hour", "gte", 0))}])
         decision, reasons, ids, _, facts = rs.evaluate(transfer(2, 1), None)
         self.assertEqual((decision, reasons, ids, facts), ("APPROVE", ["NONE"], ["1"], {"txn.hour": 22}))
+
+
+    def test_combining_matched_rules(self):
+        def go(*outcomes):
+            return combine([rule(None, d, r) for d, r in outcomes], {"decision": "HOLD", "reason": "NONE"})
+
+        self.assertEqual(go(), ("HOLD", ["NONE"]))
+        self.assertEqual(go(("APPROVE", "NONE"), ("HOLD", "CARD_TESTING"), ("HOLD", "MULE_ACTIVITY")),
+                         ("HOLD", ["CARD_TESTING", "MULE_ACTIVITY"]))
+        self.assertEqual(go(("HOLD", "CARD_TESTING"), ("DECLINE", "NONE")), ("DECLINE", ["NONE"]))
 
 
 class TestCompilerChecks(unittest.TestCase):

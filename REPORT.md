@@ -6,7 +6,7 @@ Nothing has been committed or pushed. Details and spec cites for each fix are in
 - Merged with our changes. The only conflict was `Compiler.__init__`.
 - Kept from upstream: model `gpt-6-luna`, effort `medium`, hedge 2.5 s, and its `_translate`/`_ask` (single model, quick low-effort rescue).
 - Kept ours: budget **6 s** (upstream 6.5). Live showed ~1.4 s of network and load above the budget (8.40 s at budget 7). `COMPILE_BUDGET_S=6.5` in env restores upstream's value.
-- Our per-rule fallback, type and inclusion doubts, and prompt line all sit on top of upstream's retry loop unchanged.
+- Our type and inclusion doubts and prompt line sit on top of upstream's retry loop unchanged.
 
 ## What failed and what was fixed
 
@@ -18,7 +18,7 @@ Nothing has been committed or pushed. Details and spec cites for each fix are in
 | `app/validation.py` | `received_at` earlier than `ts` → 400 INVALID_FIELD (PS 7.2) |
 | `app/compiler.py` | `type_doubts()`: per-operator value shapes, numeric op on a non-number fact, value type ≠ fact type unless the text names the type (RL 1.4, 1.7) |
 | `app/compiler.py` | `inclusion_doubts()`: twin features vs "counting this one" / "not counting this one" (RL 2, RL 1.7) |
-| `app/compiler.py` | A rule that fails every attempt never matches; the ruleset still ACKs. It was a whole-ruleset 422 (RL 1.8) |
+| `app/compiler.py` | (Removed later) A rule that fails every attempt never matches and the ruleset still ACKs. Back to a whole-ruleset 422, as RL 1.8 says |
 | `app/compiler.py` | `COMPILE_BUDGET_S` default 6 (was 7, upstream 6.5). Live, a 9-rule SESSION_START took 8.40 s at budget 7 |
 | `app/compiler.py` | Prompt: a type mismatch never makes the fact undefined. Live R07 had dropped `counterparty.is_new` |
 | `app/compiler.py` | CATALOG: `event.old_device_id` / `event.new_device_id` say "THIS device change event" |
@@ -45,7 +45,7 @@ Off-convention rule texts (RL 1.7), kept as they are:
 
 ## Deliberately NOT changed
 
-- **Rule combination** (strictest decision, all reasons). The spec doesn't define it.
+- **Rule combination** was left alone here. It was changed afterwards, when the organizers confirmed: strictest decision, reasons only from rules with that decision.
 - **No extra fraud checks** (RL 1.6 street tip).
 - **The model.** Upstream switched to `gpt-6-luna` (env `OPENAI_MODEL`). Measured below: fact choice is better and latency is lower than the old model, so there is no reason to go smaller.
 
@@ -56,12 +56,12 @@ Off-convention rule texts (RL 1.7), kept as they are:
 | Unit tests `python -m unittest discover tests` | 38/38 OK (after merge) |
 | Local runner `python -m tests.run_scenarios --local` | 54/54 PASS (Night 0 + 35 draft suite + 18 extra) |
 | Live runner, OLD deploy, draft suite only | 35/36. R07 wrong fact echo (fixed in prompt); max 7.70 s |
-| Live runner, OLD deploy, with extra.json | 47/52. Failures by cause: <br>• **E01:** 422 + 8.40 s (fixed by the budget and the per-rule fallback). <br>• **E13:** received_at check missing (fixed). <br>• **B2–B4:** STALE_SEQ when run alongside all the other scenarios. The test client was opening ~150 TLS connections at once. Alone, B0–B4 are 5/5 PASS, but max 1.45 s against the 1.5 s gap |
+| Live runner, OLD deploy, with extra.json | 47/52. Failures by cause: <br>• **E01:** 422 + 8.40 s (fixed by the budget). <br>• **E13:** received_at check missing (fixed). <br>• **B2–B4:** STALE_SEQ when run alongside all the other scenarios. The test client was opening ~150 TLS connections at once. Alone, B0–B4 are 5/5 PASS, but max 1.45 s against the 1.5 s gap |
 | **Live probe, upstream deploy (gpt-6-luna)**, width 5 | **14/14** batches with the right facts, 14 ACK, 0 × 422. SESSION_START p50 3.3 s, p95/max 4.5 s |
 | **Live probe, upstream deploy, width 15, `--cold`** (3 nights at once, cache bypassed) | **14/14**, 0 × 422. p50 2.7 s, p95/max 4.6 s |
 | **Live runner, upstream deploy (our engine fixes not deployed)** | **51/52**. The only failure is E13 (received_at < ts check, fixed in our code). R07 now right. Bursts pass even with every scenario at once. Request p95 1.36 s, max 1.79 s |
 | Live runner, our merged code | **Not run yet; run after redeploy**; expect 52/52 |
-| Live probe, OLD deploy (gpt-6.2-sol) (fact choice of 70 texts in 14 rulesets) | 13/14 batches with the right facts. 1 batch got a 422 at 7.1 s: some rule failed every attempt. The new code ACKs and that rule never matches; Railway logs "NOT COMPILED" name it. SESSION_START p50 2.7 s, p95/max 7.1 s |
+| Live probe, OLD deploy (gpt-6.2-sol) (fact choice of 70 texts in 14 rulesets) | 13/14 batches with the right facts. 1 batch got a 422 at 7.1 s: some rule failed every attempt. SESSION_START p50 2.7 s, p95/max 7.1 s |
 | Model eval with the key (`eval_rules.py`, operators and values too) | **Not run.** There is no OPENAI_API_KEY on this machine |
 | Memory | ~0.6 MiB per 200-event night (~3 KiB/event) |
 

@@ -182,8 +182,9 @@ class TestInclusionDoubts(unittest.TestCase):
         self.assertTrue(doubts(exc, rule(lf("f.out_sum_30m_inc", "gte", 5))))
 
 
-class TestCompileFallback(unittest.IsolatedAsyncioTestCase):
-    async def test_one_failed_rule_does_not_fail_the_ruleset(self):
+class TestCompileFailure(unittest.IsolatedAsyncioTestCase):
+    async def test_one_failed_rule_fails_the_ruleset(self):
+        # RL 1.8: a ruleset that cannot be compiled is answered with 422, never a partial ACK.
         from app.compiler import CompileError, Compiler
         good = rule(lf("event.amount", "gte", 1))
         c = Compiler()
@@ -193,9 +194,8 @@ class TestCompileFallback(unittest.IsolatedAsyncioTestCase):
                 raise CompileError("x")
             return good
         c.rule = fake
-        out = await c.compile(ruleset(("A", 1, "ok"), ("B", 2, "bad")))
-        self.assertEqual(out[0]["when"], good["when"])
-        self.assertEqual((out[1]["id"], out[1]["when"]), ("B", {"any": []}))
+        with self.assertRaises(CompileError):
+            await c.compile(ruleset(("A", 1, "ok"), ("B", 2, "bad")))
 
 
 class TestRetryLoop(unittest.IsolatedAsyncioTestCase):

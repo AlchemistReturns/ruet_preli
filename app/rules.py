@@ -1,13 +1,9 @@
 """Compiled rules: condition evaluation and how matched rules combine."""
-import os
 import unicodedata
 
 from .facts import BUILTINS, FEATURES, fact_value
 from .validation import is_int
 
-# The statement does not say how several matched rules combine; both choices are switchable.
-DECISION_MODE = os.getenv("DECISION_MODE", "strictest")  # strictest | first | last
-REASONS_MODE = os.getenv("REASONS_MODE", "all")          # all | deciding
 STRICTNESS = {"APPROVE": 0, "HOLD": 1, "DECLINE": 2}
 
 
@@ -98,17 +94,9 @@ class Ruleset:
 
 
 def combine(matched, default):
+    """Strictest decision wins; only the rules that made that decision give reasons."""
     if not matched:
         return default["decision"], [default["reason"]]
-    decisions = [r["then"]["decision"] for r in matched]
-    if DECISION_MODE == "first":
-        decision = decisions[0]
-    elif DECISION_MODE == "last":
-        decision = decisions[-1]
-    else:
-        decision = max(decisions, key=STRICTNESS.__getitem__)
-    reasons = [
-        r["then"]["reason"] for r in matched
-        if REASONS_MODE == "all" or r["then"]["decision"] == decision
-    ]
-    return decision, [r for r in dict.fromkeys(reasons) if r != "NONE"] or ["NONE"]
+    decision = max((r["then"]["decision"] for r in matched), key=STRICTNESS.__getitem__)
+    reasons = dict.fromkeys(r["then"]["reason"] for r in matched if r["then"]["decision"] == decision)
+    return decision, [r for r in reasons if r != "NONE"] or ["NONE"]

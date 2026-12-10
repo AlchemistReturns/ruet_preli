@@ -394,17 +394,8 @@ class Compiler:
     async def compile(self, ruleset):
         """Compiled enabled rules. Disabled rules are skipped completely. Raises on failure."""
         live = [r for r in ruleset["rules"] if r["enabled"]]
-        compiled = await asyncio.gather(*(self.rule(r["text"]) for r in live), return_exceptions=True)
-        out = []
-        for r, c in zip(live, compiled):
-            if isinstance(c, BaseException):
-                # One untranslatable rule must not 422 the whole ruleset (RL 1.8: a 422 fails the ACK and keeps
-                # the old rules). It becomes a rule that never matches and reads nothing.
-                log.error("RULE %s NOT COMPILED, it will never match: %r", r["id"], c)
-                c = {"when": {"any": []}, "then": {"decision": "APPROVE", "reason": "NONE", "freeze": False},
-                     "stop": False}
-            out.append({"id": r["id"], "priority": r["priority"], **c})
-        return out
+        compiled = await asyncio.gather(*(self.rule(r["text"]) for r in live))
+        return [{"id": r["id"], "priority": r["priority"], **c} for r, c in zip(live, compiled)]
 
     async def rule(self, text):
         if text in self.done:
