@@ -47,7 +47,7 @@ class TestValidationEdges(Base):
 
 
     async def test_equal_ts_is_accepted_in_seq_order(self):
-        # Equal ts is allowed (judgement call, EDGE_CASES.md); both are processed in seq order.
+        # Equal ts is allowed (judgement call: ts has one-second resolution); both are processed in seq order.
         self.boot()
         await self.ok(start(ruleset()))
         three = asyncio.create_task(self.ok(transfer(3, 2, minute=10)))  # arrives first, waits for seq 2
